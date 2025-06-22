@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>API Docs</title>
+    <style>
+        html { box-sizing: border-box; overflow-y: scroll; }
+        body { margin: 0; background: #fafafa; }
+        #swagger-ui { padding: 20px; }
+    </style>
+    <!-- Подключаем ВСЕ необходимые файлы из CDN -->
+    <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@3/swagger-ui.css">
+</head>
+<body>
+<div id="swagger-ui"></div>
+
+<!-- 1. Основной бандл -->
+<script src="https://unpkg.com/swagger-ui-dist@3/swagger-ui-bundle.js"></script>
+
+<!-- 2. Preset с Layout -->
+<script src="https://unpkg.com/swagger-ui-dist@3/swagger-ui-standalone-preset.js"></script>
+
+<script>
+    window.onload = () => {
+        window.ui = SwaggerUIBundle({
+            url: "/swagger.json",
+            dom_id: '#swagger-ui',
+            presets: [
+                SwaggerUIBundle.presets.apis,
+                SwaggerUIStandalonePreset  // Теперь этот пресет доступен
+            ],
+            layout: "StandaloneLayout"
+        });
+    };
+</script>
+</body>
+</html>

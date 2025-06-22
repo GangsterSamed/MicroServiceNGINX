@@ -1,0 +1,258 @@
+services:
+  # Database Service
+  db:
+    image: postgres:14
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME}
+      PGSTARTTIMEOUT: 30
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - microservice-net
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save 60 1 --loglevel warning
+    volumes:
+      - redis_data:/data
+    networks:
+      - microservice-net
+
+  # Nginx proxy
+  nginx:
+    image: nginx:latest
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      - ./swagger-ui:/usr/share/nginx/html/swagger-ui
+      - ./logs:/var/log/nginx
+    ports:
+      - "${PROXY_PORT}:8080"
+      - "8081:8081"  # Для gRPC
+      - "8082:8082"
+    depends_on:
+      - auth1
+      - auth2
+      - auth3
+      - user1
+      - user2
+      - user3
+      - geo1
+      - geo2
+      - geo3
+    networks:
+      - microservice-net
+    command: >
+      sh -c "
+      mkdir -p /var/log/nginx &&
+      chown -R nginx:nginx /var/log/nginx &&
+      chmod -R 755 /var/log/nginx &&
+      exec nginx -g 'daemon off;'
+      "
+
+  # User service replicas
+  user1:
+    build:
+      context: .
+      dockerfile: user/Dockerfile
+    environment:
+      - ENV=${ENV}
+      - DB_HOST=db
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - DB_SSLMODE=${DB_SSLMODE}
+      - GRPC_PORT=${GRPC_PORT}
+      - AUTH_SERVICE_ADDR=auth1:${GRPC_PORT}
+      - JWT_SECRET=${JWT_SECRET}
+      - SHUTDOWN_TIMEOUT=${SHUTDOWN_TIMEOUT}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - LOG_FORMAT=${LOG_FORMAT}
+    depends_on:
+      - db
+    networks:
+      - microservice-net
+
+  user2:
+    build:
+      context: .
+      dockerfile: user/Dockerfile
+    environment:
+      - ENV=${ENV}
+      - DB_HOST=db
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - DB_SSLMODE=${DB_SSLMODE}
+      - GRPC_PORT=${GRPC_PORT}
+      - AUTH_SERVICE_ADDR=auth2:${GRPC_PORT}
+      - JWT_SECRET=${JWT_SECRET}
+      - SHUTDOWN_TIMEOUT=${SHUTDOWN_TIMEOUT}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - LOG_FORMAT=${LOG_FORMAT}
+    depends_on:
+      - db
+    networks:
+      - microservice-net
+
+  user3:
+    build:
+      context: .
+      dockerfile: user/Dockerfile
+    environment:
+      - ENV=${ENV}
+      - DB_HOST=db
+      - DB_PORT=${DB_PORT}
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - DB_SSLMODE=${DB_SSLMODE}
+      - GRPC_PORT=${GRPC_PORT}
+      - AUTH_SERVICE_ADDR=auth3:${GRPC_PORT}
+      - JWT_SECRET=${JWT_SECRET}
+      - SHUTDOWN_TIMEOUT=${SHUTDOWN_TIMEOUT}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - LOG_FORMAT=${LOG_FORMAT}
+    depends_on:
+      - db
+    networks:
+      - microservice-net
+
+  # Auth service replicas
+  auth1:
+    build:
+      context: .
+      dockerfile: auth/Dockerfile
+    environment:
+      - ENV=${ENV}
+      - GRPC_PORT=${GRPC_PORT}
+      - USER_SERVICE_ADDR=user1:${GRPC_PORT}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRE_HOURS=${JWT_EXPIRE_HOURS}
+      - SHUTDOWN_TIMEOUT=${SHUTDOWN_TIMEOUT}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - LOG_FORMAT=${LOG_FORMAT}
+    depends_on:
+      - user1
+      - user2
+      - user3
+    networks:
+      - microservice-net
+
+  auth2:
+    build:
+      context: .
+      dockerfile: auth/Dockerfile
+    environment:
+      - ENV=${ENV}
+      - GRPC_PORT=${GRPC_PORT}
+      - USER_SERVICE_ADDR=user2:${GRPC_PORT}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRE_HOURS=${JWT_EXPIRE_HOURS}
+      - SHUTDOWN_TIMEOUT=${SHUTDOWN_TIMEOUT}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - LOG_FORMAT=${LOG_FORMAT}
+    depends_on:
+      - user1
+      - user2
+      - user3
+    networks:
+      - microservice-net
+
+  auth3:
+    build:
+      context: .
+      dockerfile: auth/Dockerfile
+    environment:
+      - ENV=${ENV}
+      - GRPC_PORT=${GRPC_PORT}
+      - USER_SERVICE_ADDR=user3:${GRPC_PORT}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRE_HOURS=${JWT_EXPIRE_HOURS}
+      - SHUTDOWN_TIMEOUT=${SHUTDOWN_TIMEOUT}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - LOG_FORMAT=${LOG_FORMAT}
+    depends_on:
+      - user1
+      - user2
+      - user3
+    networks:
+      - microservice-net
+
+  # Geo service replicas
+  geo1:
+    build:
+      context: .
+      dockerfile: geo/Dockerfile
+    environment:
+      - ENV=${ENV}
+      - GRPC_PORT=${GRPC_PORT}
+      - AUTH_SERVICE_ADDR=auth1:${GRPC_PORT}
+      - REDIS_ADDR=${REDIS_ADDR}
+      - DADATA_API_KEY=${DADATA_API_KEY}
+      - DADATA_SECRET_KEY=${DADATA_SECRET_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+      - SHUTDOWN_TIMEOUT=${SHUTDOWN_TIMEOUT}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - LOG_FORMAT=${LOG_FORMAT}
+    depends_on:
+      - redis
+      - auth1
+    networks:
+      - microservice-net
+
+  geo2:
+    build:
+      context: .
+      dockerfile: geo/Dockerfile
+    environment:
+      - ENV=${ENV}
+      - GRPC_PORT=${GRPC_PORT}
+      - AUTH_SERVICE_ADDR=auth2:${GRPC_PORT}
+      - REDIS_ADDR=${REDIS_ADDR}
+      - DADATA_API_KEY=${DADATA_API_KEY}
+      - DADATA_SECRET_KEY=${DADATA_SECRET_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+      - SHUTDOWN_TIMEOUT=${SHUTDOWN_TIMEOUT}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - LOG_FORMAT=${LOG_FORMAT}
+    depends_on:
+      - redis
+      - auth2
+    networks:
+      - microservice-net
+
+  geo3:
+    build:
+      context: .
+      dockerfile: geo/Dockerfile
+    environment:
+      - ENV=${ENV}
+      - GRPC_PORT=${GRPC_PORT}
+      - AUTH_SERVICE_ADDR=auth3:${GRPC_PORT}
+      - REDIS_ADDR=${REDIS_ADDR}
+      - DADATA_API_KEY=${DADATA_API_KEY}
+      - DADATA_SECRET_KEY=${DADATA_SECRET_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+      - SHUTDOWN_TIMEOUT=${SHUTDOWN_TIMEOUT}
+      - LOG_LEVEL=${LOG_LEVEL}
+      - LOG_FORMAT=${LOG_FORMAT}
+    depends_on:
+      - redis
+      - auth3
+    networks:
+      - microservice-net
+
+networks:
+  microservice-net:
+    driver: bridge
+    name: geo-network
+
+volumes:
+  postgres_data:
+    name: geo-postgres-data
+  redis_data:
+    name: geo-redis-data
